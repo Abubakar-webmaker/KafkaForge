@@ -13,6 +13,10 @@ export { Logger } from './logging/logger.js';
 export type { LogLevel } from './logging/log-level.js';
 export type { Config } from './config/types.js';
 
+// Phase 2: Protocol and Network exports
+export * from './protocol/index.js';
+export * from './network/index.js';
+
 // CLI entry point
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';

@@ -33,4 +33,4 @@ export const ERROR_CODES = {
   UNKNOWN_ERROR: 'APP_E_999',
 } as const;
 
-export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES];
+export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES] | string;
