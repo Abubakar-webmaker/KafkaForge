@@ -15,13 +15,13 @@
   },
   "scripts": {
     "clean": "if exist dist rmdir /s /q dist & exit /b 0 || exit /b 0",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --project tsconfig.test.json --noEmit",
     "build": "npm run clean && tsc && tsc --project tsconfig.test.json",
     "dev": "node --loader ts-node/esm --no-warnings=ExperimentalWarning src/index.ts",
     "start": "node dist/index.js",
     "test": "npm run build && node scripts/run-tests.js",
     "test:watch": "npm run build && node --watch scripts/run-tests.js",
-    "test:coverage": "npm run build && node --test --experimental-test-coverage dist/tests/unit/config/config.test.js dist/tests/unit/errors/errors.test.js dist/tests/unit/logging/logger.test.js dist/tests/unit/utils/id.test.js dist/tests/unit/utils/time.test.js dist/tests/unit/lifecycle/lifecycle.test.js dist/tests/unit/broker/broker.test.js dist/tests/integration/application/lifecycle.test.js",
+    "test:coverage": "npm run build && node --test --experimental-test-coverage dist/tests/unit/config/config.test.js dist/tests/unit/errors/errors.test.js dist/tests/unit/logging/logger.test.js dist/tests/unit/utils/id.test.js dist/tests/unit/utils/time.test.js dist/tests/unit/lifecycle/lifecycle.test.js dist/tests/unit/broker/broker.test.js dist/tests/integration/application/lifecycle.test.js dist/tests/cli-log-level.test.js dist/tests/concurrent-shutdown.test.js dist/tests/fixes.test.js dist/tests/logger-runtime.test.js",
     "lint:check": "echo 'Manual linting via TypeScript strict mode'"
   },
   "keywords": [
