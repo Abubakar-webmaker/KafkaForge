@@ -213,30 +213,51 @@ describe('CLI Log Level Argument', () => {
 
   describe('Complete flow: CLI to logger', () => {
     it('Should parse DEBUG level and apply to config', () => {
-      const args = parseArgs(['--log-level', 'DEBUG']);
-      assert.equal(args.logLevel, 'DEBUG');
+      const originalEnv = process.env;
+      process.env = {};
 
-      const config = loadConfiguration(args.logLevel);
-      assert.equal(config.logLevel, 'DEBUG');
+      try {
+        const args = parseArgs(['--log-level', 'DEBUG']);
+        assert.equal(args.logLevel, 'DEBUG');
+
+        const config = loadConfiguration(args.logLevel);
+        assert.equal(config.logLevel, 'DEBUG');
+      } finally {
+        process.env = originalEnv;
+      }
     });
 
     it('Should parse WARN level and apply to config', () => {
-      const args = parseArgs(['--log-level', 'WARN', '--help']);
-      assert.equal(args.logLevel, 'WARN');
-      assert.equal(args.help, true);
+      const originalEnv = process.env;
+      process.env = {};
 
-      const config = loadConfiguration(args.logLevel);
-      assert.equal(config.logLevel, 'WARN');
+      try {
+        const args = parseArgs(['--log-level', 'WARN', '--help']);
+        assert.equal(args.logLevel, 'WARN');
+        assert.equal(args.help, true);
+
+        const config = loadConfiguration(args.logLevel);
+        assert.equal(config.logLevel, 'WARN');
+      } finally {
+        process.env = originalEnv;
+      }
     });
 
     it('Should handle missing --log-level value gracefully', () => {
-      const args = parseArgs(['--log-level', '--help']);
-      assert.equal(args.logLevel, undefined);
-      assert.equal(args.help, true);
+      const originalEnv = process.env;
+      process.env = {};
 
-      // Should use default
-      const config = loadConfiguration();
-      assert.equal(config.logLevel, 'INFO');
+      try {
+        const args = parseArgs(['--log-level', '--help']);
+        assert.equal(args.logLevel, undefined);
+        assert.equal(args.help, true);
+
+        // Should use default
+        const config = loadConfiguration();
+        assert.equal(config.logLevel, 'INFO');
+      } finally {
+        process.env = originalEnv;
+      }
     });
   });
 });
