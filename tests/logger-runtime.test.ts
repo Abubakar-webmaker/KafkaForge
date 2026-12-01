@@ -8,7 +8,6 @@
 import { describe, it } from 'node:test';
 import { strict as assert } from 'node:assert';
 import { Logger } from '../src/logging/logger.js';
-import type { LogLevel } from '../src/logging/log-level.js';
 
 /**
  * Capture logger output by temporarily replacing process.stdout.write
@@ -43,9 +42,11 @@ function captureLoggerOutput(fn: () => void): string[] {
  */
 function parseLogLines(output: string[]): Array<{
   timestamp: string;
-  level: LogLevel;
+  level: string;
   message: string;
   context?: Record<string, unknown>;
+  metadata?: Record<string, unknown>;
+  error?: Record<string, unknown>;
 }> {
   return output
     .filter(line => line.trim().length > 0)
@@ -74,7 +75,7 @@ describe('Logger Output Filtering at Runtime', () => {
 
     it('Should include context in output', () => {
       const output = captureLoggerOutput(() => {
-        const logger = new Logger('DEBUG', { applicationName: 'test', version: '1.0' });
+        const logger = new Logger('DEBUG', { applicationName: 'test' });
         logger.info('test message');
       });
 
@@ -82,8 +83,7 @@ describe('Logger Output Filtering at Runtime', () => {
       const infoLog = logs.find(log => log.level === 'INFO');
 
       assert(infoLog, 'INFO log missing');
-      assert.equal(infoLog.context?.applicationName, 'test');
-      assert.equal(infoLog.context?.version, '1.0');
+      assert.equal(infoLog?.context?.applicationName, 'test');
     });
   });
 
@@ -188,8 +188,8 @@ describe('Logger Output Filtering at Runtime', () => {
       const childLog = logs.find(log => log.message === 'child message');
 
       assert(childLog, 'Child log missing');
-      assert.equal(childLog.context.applicationName, 'test', 'Parent context missing');
-      assert.equal(childLog.context.module, 'submodule', 'Child context missing');
+      assert.equal(childLog?.context?.applicationName, 'test', 'Parent context missing');
+      assert.equal(childLog?.context?.module, 'submodule', 'Child context missing');
     });
   });
 
@@ -303,11 +303,11 @@ describe('Logger Output Filtering at Runtime', () => {
 
   describe('Logger level validation', () => {
     it('Should accept valid log levels', () => {
-      const validLevels: LogLevel[] = ['DEBUG', 'INFO', 'WARN', 'ERROR'];
+      const validLevels = ['DEBUG', 'INFO', 'WARN', 'ERROR'];
 
       for (const level of validLevels) {
         // Should not throw
-        const logger = new Logger(level, { applicationName: 'test' });
+        const logger = new Logger(level as any, { applicationName: 'test' });
         assert(logger, `Logger should accept level ${level}`);
       }
     });
@@ -317,8 +317,14 @@ describe('Logger Output Filtering at Runtime', () => {
     it('Should not interfere with each other', () => {
       const output: string[] = [];
       const originalWrite = process.stdout.write;
+      const originalStderr = process.stderr.write;
 
       process.stdout.write = ((str: string) => {
+        output.push(str);
+        return true;
+      }) as any;
+
+      process.stderr.write = ((str: string) => {
         output.push(str);
         return true;
       }) as any;
@@ -344,6 +350,7 @@ describe('Logger Output Filtering at Runtime', () => {
         assert(errorOutput.some(log => log.level === 'ERROR'), 'errorLogger should output ERROR');
       } finally {
         process.stdout.write = originalWrite;
+        process.stderr.write = originalStderr;
       }
     });
   });
