@@ -17,15 +17,21 @@
 
 import { InitializationError } from '../errors/initialization-error.js';
 import { BrokerStateManager } from './broker-state.js';
+import { TopicManager } from '../topic/topic-manager.js';
+import { PartitionManager } from '../partition/partition-manager.js';
 import type { BrokerConfig } from './types.js';
 
 export class Broker {
   private config: BrokerConfig;
   private stateManager: BrokerStateManager;
+  private topicManager: TopicManager;
+  private partitionManager: PartitionManager;
 
   constructor(config: BrokerConfig) {
     this.config = config;
     this.stateManager = new BrokerStateManager(config.brokerId);
+    this.topicManager = new TopicManager();
+    this.partitionManager = new PartitionManager();
   }
 
   /**
@@ -123,5 +129,19 @@ export class Broker {
    */
   getUptimeMs(): number | null {
     return this.stateManager.getUptimeMs();
+  }
+
+  /**
+   * Get topic manager
+   */
+  getTopicManager(): TopicManager {
+    return this.topicManager;
+  }
+
+  /**
+   * Get partition manager
+   */
+  getPartitionManager(): PartitionManager {
+    return this.partitionManager;
   }
 }

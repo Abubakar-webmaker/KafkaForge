@@ -17,6 +17,10 @@ export type { Config } from './config/types.js';
 export * from './protocol/index.js';
 export * from './network/index.js';
 
+// Phase 3: Topic and Partition Management exports
+export * from './topic/index.js';
+export * from './partition/index.js';
+
 // CLI entry point
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
