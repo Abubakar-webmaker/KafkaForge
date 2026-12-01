@@ -40,3 +40,15 @@ export {
   type DecodeFrameResult,
   tryDecodeFrame,
 } from './frame.js';
+
+// Metadata API
+export {
+  decodeMetadataRequest,
+  encodeMetadataResponse,
+  buildMetadataResponse,
+  type MetadataRequest,
+  type MetadataResponse,
+  type BrokerMetadata,
+  type MetadataTopic,
+  type MetadataPartition,
+} from './metadata.js';
