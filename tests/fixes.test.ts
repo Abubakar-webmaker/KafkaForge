@@ -289,16 +289,16 @@ describe('Fixes - Phase 1 Critical Issues', () => {
       };
 
       // Start 3 concurrent stop() calls
-      const stop1 = app.stop().catch(err => ({ error: err }));
-      const stop2 = app.stop().catch(err => ({ error: err }));
-      const stop3 = app.stop().catch(err => ({ error: err }));
+      const stop1 = app.stop().catch((err: any) => ({ error: err }));
+      const stop2 = app.stop().catch((err: any) => ({ error: err }));
+      const stop3 = app.stop().catch((err: any) => ({ error: err }));
 
-      const [result1, result2, result3] = await Promise.all([stop1, stop2, stop3]);
+      const results = await Promise.all([stop1, stop2, stop3]);
 
       // All should receive the error
-      assert(result1.error instanceof LifecycleError);
-      assert(result2.error instanceof LifecycleError);
-      assert(result3.error instanceof LifecycleError);
+      assert(results[0] && 'error' in results[0] && results[0].error instanceof LifecycleError);
+      assert(results[1] && 'error' in results[1] && results[1].error instanceof LifecycleError);
+      assert(results[2] && 'error' in results[2] && results[2].error instanceof LifecycleError);
 
       assert.equal(app.getState(), 'FAILED');
     });
