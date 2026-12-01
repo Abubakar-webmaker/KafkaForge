@@ -44,7 +44,8 @@ export function parseArgs(args: string[]): CliArgs {
       result.version = true;
     } else if (arg === '--log-level') {
       const nextArg = args[i + 1];
-      if (nextArg !== undefined) {
+      // Only treat next arg as log level value if it doesn't start with --
+      if (nextArg !== undefined && !nextArg.startsWith('--')) {
         result.logLevel = nextArg;
         i++;
       }
