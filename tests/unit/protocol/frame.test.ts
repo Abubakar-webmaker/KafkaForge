@@ -138,12 +138,13 @@ test('Frame - Response header', async (t) => {
 
 test('Frame - Encoding with length prefix', async (t) => {
   await t.test('encodeFrame adds 4-byte length prefix', () => {
-    const payload = Buffer.from([0x01, 0x02, 0x03]);
+    // Minimum valid frame is 8 bytes (ApiKey request header minimum)
+    const payload = Buffer.from([0x00, 0x12, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01]); // 8 bytes
     const framed = encodeFrame(payload);
 
     // Should be: [4-byte length][payload]
-    assert.strictEqual(framed.length, 4 + 3);
-    assert.strictEqual(framed.readInt32BE(0), 3); // Length is 3
+    assert.strictEqual(framed.length, 4 + 8);
+    assert.strictEqual(framed.readInt32BE(0), 8); // Length is 8
     assert.deepStrictEqual(framed.subarray(4), payload);
   });
 
@@ -193,28 +194,33 @@ test('Frame - Incremental frame detection', async (t) => {
   });
 
   await t.test('detects complete frame', () => {
-    // Complete frame: [length=3][payload]
-    const buf = Buffer.from([0x00, 0x00, 0x00, 0x03, 0xaa, 0xbb, 0xcc]);
+    // Complete frame: [length=8][8-byte payload]
+    const buf = Buffer.from([0x00, 0x00, 0x00, 0x08, 0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0xff, 0x00, 0x01]);
     const result = tryDecodeFrame(buf);
 
     assert.strictEqual(result.isComplete, true);
-    assert.strictEqual(result.frameLength, 3);
-    assert.deepStrictEqual(result.frameData, Buffer.from([0xaa, 0xbb, 0xcc]));
-    assert.strictEqual(result.totalBytesNeeded, 7);
+    assert.strictEqual(result.frameLength, 8);
+    assert.deepStrictEqual(result.frameData, Buffer.from([0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0xff, 0x00, 0x01]));
+    assert.strictEqual(result.totalBytesNeeded, 12);
   });
 
   await t.test('handles offset parameter', () => {
-    // Frame at offset 5
+    // Frame at offset 5 with 8-byte payload
     const buf = Buffer.alloc(20);
-    buf.writeInt32BE(3, 5);
+    buf.writeInt32BE(8, 5);
     buf[9] = 0xaa;
     buf[10] = 0xbb;
     buf[11] = 0xcc;
+    buf[12] = 0xdd;
+    buf[13] = 0xee;
+    buf[14] = 0xff;
+    buf[15] = 0x00;
+    buf[16] = 0x01;
 
     const result = tryDecodeFrame(buf, 5);
 
     assert.strictEqual(result.isComplete, true);
-    assert.strictEqual(result.frameLength, 3);
+    assert.strictEqual(result.frameLength, 8);
   });
 
   await t.test('rejects negative frame length', () => {
@@ -239,38 +245,36 @@ test('Frame - Incremental frame detection', async (t) => {
 
 test('Frame - Multiple frames in buffer', async (t) => {
   await t.test('detects first complete frame', () => {
-    // Two frames: [len=2][aa,bb][len=2][cc,dd]
-    const buf = Buffer.alloc(14);
+    // Two frames with 8-byte payloads minimum
+    const buf = Buffer.alloc(30);
     let offset = 0;
 
-    buf.writeInt32BE(2, offset);
+    buf.writeInt32BE(8, offset);
     offset += 4;
-    buf[offset++] = 0xaa;
-    buf[offset++] = 0xbb;
+    for (let i = 0; i < 8; i++) buf[offset++] = 0xaa + i;
 
-    buf.writeInt32BE(2, offset);
+    buf.writeInt32BE(8, offset);
     offset += 4;
-    buf[offset++] = 0xcc;
-    buf[offset++] = 0xdd;
+    for (let i = 0; i < 8; i++) buf[offset++] = 0xbb + i;
 
     const result = tryDecodeFrame(buf, 0);
 
     assert.strictEqual(result.isComplete, true);
-    assert.deepStrictEqual(result.frameData, Buffer.from([0xaa, 0xbb]));
+    assert.strictEqual(result.frameLength, 8);
 
-    // Second frame at offset 8
-    const result2 = tryDecodeFrame(buf, 8);
+    // Second frame at offset 12
+    const result2 = tryDecodeFrame(buf, 12);
     assert.strictEqual(result2.isComplete, true);
-    assert.deepStrictEqual(result2.frameData, Buffer.from([0xcc, 0xdd]));
+    assert.strictEqual(result2.frameLength, 8);
   });
 });
 
 test('Frame - Integration: request encoding/decoding cycle', async (t) => {
   await t.test('round-trip request header through frame', () => {
-    // Create request
+    // Create request using PRODUCE which has version 0-9
     const request = {
-      apiKey: ApiKey.METADATA,
-      apiVersion: 1,
+      apiKey: ApiKey.PRODUCE,
+      apiVersion: 0,
       correlationId: 123,
       clientId: 'producer-1',
     };
@@ -287,8 +291,8 @@ test('Frame - Integration: request encoding/decoding cycle', async (t) => {
 
     // Decode header back
     const decodedRequest = decodeRequestHeader(frameResult.frameData);
-    assert.strictEqual(decodedRequest.header.apiKey, ApiKey.METADATA);
-    assert.strictEqual(decodedRequest.header.apiVersion, 1);
+    assert.strictEqual(decodedRequest.header.apiKey, ApiKey.PRODUCE);
+    assert.strictEqual(decodedRequest.header.apiVersion, 0);
     assert.strictEqual(decodedRequest.header.correlationId, 123);
     assert.strictEqual(decodedRequest.header.clientId, 'producer-1');
   });

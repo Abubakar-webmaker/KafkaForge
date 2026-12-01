@@ -21,7 +21,7 @@
     "start": "node dist/index.js",
     "test": "npm run build && node scripts/run-tests.js",
     "test:watch": "npm run build && node --watch scripts/run-tests.js",
-    "test:coverage": "npm run build && node --test --experimental-test-coverage dist/tests/unit/config/config.test.js dist/tests/unit/errors/errors.test.js dist/tests/unit/logging/logger.test.js dist/tests/unit/utils/id.test.js dist/tests/unit/utils/time.test.js dist/tests/unit/lifecycle/lifecycle.test.js dist/tests/unit/broker/broker.test.js dist/tests/integration/application/lifecycle.test.js dist/tests/cli-log-level.test.js dist/tests/concurrent-shutdown.test.js dist/tests/fixes.test.js dist/tests/logger-runtime.test.js",
+    "test:coverage": "npm run build && node --test --experimental-test-coverage dist/tests/cli-log-level.test.js dist/tests/concurrent-shutdown.test.js dist/tests/fixes.test.js dist/tests/logger-runtime.test.js dist/tests/integration/application/lifecycle.test.js dist/tests/unit/broker/broker.test.js dist/tests/unit/config/config.test.js dist/tests/unit/errors/errors.test.js dist/tests/unit/lifecycle/lifecycle.test.js dist/tests/unit/logging/logger.test.js dist/tests/unit/protocol/reader.test.js dist/tests/unit/protocol/writer.test.js dist/tests/unit/protocol/frame.test.js dist/tests/unit/protocol/api-keys.test.js dist/tests/unit/network/connection.test.js dist/tests/unit/network/connection-manager.test.js dist/tests/unit/network/network-config.test.js dist/tests/unit/network/tcp-server.test.js dist/tests/unit/utils/id.test.js dist/tests/unit/utils/time.test.js",
     "lint:check": "echo 'Manual linting via TypeScript strict mode'"
   },
   "keywords": [

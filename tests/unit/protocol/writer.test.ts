@@ -246,11 +246,11 @@ test('BinaryWriter - Buffer growth', async (t) => {
   await t.test('writes correct data after growth', () => {
     const writer = new BinaryWriter(1); // Force growth immediately
     writer.writeInt32(0x12345678);
-    writer.writeInt16(0xabcd);
+    writer.writeUint16(0xabcd);
 
     const buf = writer.getBuffer();
     assert.strictEqual(buf.readInt32BE(0), 0x12345678);
-    assert.strictEqual(buf.readInt16BE(4), 0xabcd);
+    assert.strictEqual(buf.readUint16BE(4), 0xabcd);
   });
 
   await t.test('reset clears position', () => {
