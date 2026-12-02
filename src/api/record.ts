@@ -12,7 +12,7 @@ import { BinaryWriter } from '../protocol/writer.js';
  * Record header - metadata with key-value pairs
  */
 export interface RecordHeader {
-  key: string;
+  key: string | null;
   value: Buffer | null;
 }
 
@@ -75,20 +75,20 @@ export function encodeRecord(record: Record): Buffer {
   }
 
   // Encode timestamp
-  writer.writeInt64(record.timestamp);
+  writer.writeInt64(BigInt(record.timestamp));
 
-  return writer.buffer();
+  return writer.getBuffer();
 }
 
 /**
  * Decode record from buffer
  */
-export function decodeRecord(buffer: Buffer, offset: number = 0): {
+export function decodeRecord(buffer: Buffer): {
   record: Record;
   bytesRead: number;
 } {
-  const reader = new BinaryReader(buffer, offset);
-  const startPos = reader.offset();
+  const reader = new BinaryReader(buffer);
+  const startPos = reader.getPosition();
 
   // Decode key
   const keyLength = reader.readInt32();
@@ -109,7 +109,7 @@ export function decodeRecord(buffer: Buffer, offset: number = 0): {
   }
 
   // Decode timestamp
-  const timestamp = reader.readInt64();
+  const timestamp = Number(reader.readInt64());
 
   const record: Record = {
     key,
@@ -120,7 +120,7 @@ export function decodeRecord(buffer: Buffer, offset: number = 0): {
 
   return {
     record,
-    bytesRead: reader.offset() - startPos,
+    bytesRead: reader.getPosition() - startPos,
   };
 }
 
@@ -159,7 +159,7 @@ export function calculateRecordSize(record: Record): number {
   size += 4; // count field
   for (const header of record.headers) {
     size += 4; // key length
-    size += header.key.length; // key data
+    size += (header.key?.length ?? 0); // key data
     size += 4; // value length
     if (header.value !== null) {
       size += header.value.length;

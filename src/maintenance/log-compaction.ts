@@ -142,7 +142,7 @@ export class LogCompactionManager {
         const metadata = segment.getMetadata();
         try {
           const result = await segment.read(metadata.baseOffset, 100 * 1024 * 1024);
-          progress.recordsRead += result.recordCount;
+          progress.recordsRead += result.records.length;
           progress.bytesRead += metadata.size;
 
           for (const record of result.records) {

@@ -96,7 +96,15 @@ export class FetchHandler {
 
       // Validate leader for replicas
       if (replicaId !== -1) {
-        const leaderId = partitionMeta.leader.leaderId;
+        if (!partitionMeta.leader) {
+      return {
+        partitionId,
+        errorCode: FetchErrorCode.NOT_LEADER_FOR_PARTITION,
+        highWatermark: 0,
+        records: [],
+      };
+    }
+    const leaderId = partitionMeta.leader.leaderId;
         if (leaderId < 0) {
           return {
             partitionId,
@@ -108,7 +116,7 @@ export class FetchHandler {
       }
 
       // Get high watermark
-      const highWatermark = partitionMeta.isr.replicas.size > 0 ? 100 : 0;
+      const highWatermark = partitionMeta.isr ? (partitionMeta.isr.replicas && Array.isArray(partitionMeta.isr.replicas) ? partitionMeta.isr.replicas.length > 0 ? 100 : 0 : 0) : 0;
 
       // Validate fetch offset against high watermark
       if (isolationLevel === 'read_committed' && fetchOffset > highWatermark) {

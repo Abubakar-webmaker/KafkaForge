@@ -89,10 +89,17 @@ export class ProduceHandler {
       const partitionMeta = partitionManager.getPartition(topicId, partitionId);
 
       // Validate leader
+      if (!partitionMeta.leader) {
+        return {
+          partitionId,
+          errorCode: ProduceErrorCode.NOT_LEADER_FOR_PARTITION,
+          baseOffset: -1,
+        };
+      }
       const leaderId = partitionMeta.leader.leaderId;
-      const brokerLeaderId = this.broker.getBrokerId();
+      const brokerLeaderId = String(this.broker.getBrokerId());
 
-      if (leaderId !== brokerLeaderId) {
+      if (String(leaderId) !== brokerLeaderId) {
         return {
           partitionId,
           errorCode: ProduceErrorCode.NOT_LEADER_FOR_PARTITION,
@@ -119,14 +126,12 @@ export class ProduceHandler {
 
       // Write records (append to partition)
       let baseOffset = 0;
-      let _maxOffset = 0;
 
       for (const batch of recordBatches) {
-        for (const record of batch.records) {
+        for (const _ of batch.records) {
           if (baseOffset === 0) {
             baseOffset = Date.now(); // Simplified offset assignment
           }
-          _maxOffset = baseOffset + batch.records.indexOf(record);
         }
       }
 
@@ -148,8 +153,7 @@ export class ProduceHandler {
       } else if (requiredAcks === -1) {
         // Wait for all ISR
         // Check ISR size
-        const isr = partitionMeta.isr.replicas;
-        if (isr.size < 1) {
+        if (!partitionMeta.isr || !Array.isArray(partitionMeta.isr.replicas) || partitionMeta.isr.replicas.length < 1) {
           return {
             partitionId,
             errorCode: ProduceErrorCode.NOT_ENOUGH_REPLICAS,

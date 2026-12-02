@@ -84,7 +84,7 @@ export class RetentionManager {
         // Calculate total size of all segments after this one
         let totalSize = 0;
         for (let i = segments.indexOf(segment) + 1; i < segments.length; i++) {
-          totalSize += segments[i].getMetadata().size;
+          totalSize += segments[i]?.getMetadata().size ?? 0;
         }
 
         if (totalSize > sizePolicy.value) {

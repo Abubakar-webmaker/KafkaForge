@@ -132,7 +132,7 @@ export function validateProduceRequest(request: ProduceRequest): boolean {
 /**
  * Encode Produce request to buffer
  */
-export function encodeProduceRequest(request: ProduceRequest): Buffer {
+export async function encodeProduceRequest(request: ProduceRequest): Promise<Buffer> {
   const { BinaryWriter } = await import('../protocol/writer.js');
   const writer = new BinaryWriter();
 
@@ -170,7 +170,7 @@ export function encodeProduceRequest(request: ProduceRequest): Buffer {
     }
   }
 
-  return writer.buffer();
+  return writer.getBuffer();
 }
 
 /**
@@ -216,7 +216,7 @@ export async function decodeProduceRequest(
 
       let offset = 0;
       while (offset < messageSetBuffer.length) {
-        const { batch, bytesRead } = decodeBatch(messageSetBuffer, offset);
+        const { batch, bytesRead } = decodeBatch(messageSetBuffer.subarray(offset));
         recordBatches.push(batch);
         offset += bytesRead;
       }
@@ -229,7 +229,7 @@ export async function decodeProduceRequest(
 
     topicData.push({
       topicId: `${topicName}-0`, // Simplified mapping
-      topicName,
+      topicName: topicName ?? '',
       partitions,
     });
   }
@@ -282,5 +282,5 @@ export function encodeProduceResponse(response: ProduceResponse): Buffer {
     writer.writeInt32(response.throttleTimeMs);
   }
 
-  return writer.buffer();
+  return writer.getBuffer();
 }

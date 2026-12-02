@@ -230,10 +230,11 @@ export class GroupCoordinator {
     if (members.length === 0) return;
 
     // Get assignment strategy
-    const strategyFactory = new (AssignmentStrategyFactory.createStrategy(strategy))();
+    const StrategyClass = AssignmentStrategyFactory.createStrategy(strategy);
+    const strategyInstance = new StrategyClass();
 
-    // Perform assignment
-    const result = strategyFactory.assign(group.generation, members, topics);
+    // Perform assignment using static method
+    const result = (strategyInstance.constructor as any).assign(group.generation, members, topics);
 
     // Store assignments
     for (const assignment of result.assignments) {

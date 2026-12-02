@@ -31,15 +31,11 @@ export class HealthChecker {
   private status: HealthStatus;
   private brokerState: BrokerState;
   private checks: Map<string, () => Promise<boolean>>;
-  private lastCheckTime: number;
-  private checkInterval: number;
 
   constructor() {
     this.status = 'STARTING';
     this.brokerState = 'STARTING';
     this.checks = new Map();
-    this.lastCheckTime = Date.now();
-    this.checkInterval = 10000; // 10 seconds
   }
 
   /**
@@ -80,7 +76,6 @@ export class HealthChecker {
     }
 
     this.status = status;
-    this.lastCheckTime = Date.now();
 
     return {
       status,

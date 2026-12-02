@@ -16,7 +16,6 @@ import { MaintenanceScheduler } from './maintenance-scheduler.js';
  * MaintenanceEngine - Manage partition maintenance
  */
 export class MaintenanceEngine {
-  private _storageEngine: StorageEngine;
   private config: MaintenanceConfig;
   private scheduler: MaintenanceScheduler;
   private compactionManagers: Map<string, LogCompactionManager>;
@@ -25,7 +24,6 @@ export class MaintenanceEngine {
   private initialized: boolean;
 
   constructor(storageEngine: StorageEngine, config: Partial<MaintenanceConfig> = {}) {
-    this._storageEngine = storageEngine;
     this.config = { ...DEFAULT_MAINTENANCE_CONFIG, ...config };
     this.scheduler = new MaintenanceScheduler(storageEngine, this.config);
     this.compactionManagers = new Map();

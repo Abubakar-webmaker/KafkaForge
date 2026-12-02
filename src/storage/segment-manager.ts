@@ -339,7 +339,7 @@ export class SegmentManager {
         if (baseOffset === this.partitionLog.logStartOffset) {
           const remaining = Array.from(this.segments.keys()).sort((a, b) => a - b);
           if (remaining.length > 0) {
-            this.partitionLog.logStartOffset = remaining[0];
+            this.partitionLog.logStartOffset = remaining[0] ?? this.partitionLog.logStartOffset;
           }
         }
       }

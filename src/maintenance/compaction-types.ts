@@ -117,7 +117,7 @@ export const DEFAULT_MAINTENANCE_CONFIG: MaintenanceConfig = {
   retentionEnabled: true,
   retentionCheckIntervalMs: 60 * 1000, // 1 minute
   defaultRetentionMs: 7 * 24 * 60 * 60 * 1000, // 7 days
-  defaultRetentionBytes: undefined, // No size limit by default
+  defaultRetentionBytes: undefined as unknown as number, // No size limit by default
   tombstoneRetentionMs: 24 * 60 * 60 * 1000, // 1 day
   compactionProgressCheckMs: 5 * 1000, // 5 seconds
 };

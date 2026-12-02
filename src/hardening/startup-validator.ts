@@ -31,7 +31,7 @@ export class StartupValidator {
     const [major] = nodeVersion.split('.').map(Number);
     diagnostics.nodeVersion = nodeVersion;
 
-    if (major < 20) {
+    if ((major ?? 0) < 20) {
       errors.push(`Node.js 20.0.0 or higher required, got ${nodeVersion}`);
     }
 

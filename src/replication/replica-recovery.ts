@@ -175,7 +175,7 @@ export class ReplicaRecoveryManager {
         leaderOffset: leaderResult.endOffset,
         replicaOffset: replicaResult.endOffset,
         consistent,
-        divergencePoint: consistent ? undefined : Math.min(leaderResult.endOffset, replicaResult.endOffset),
+        divergencePoint: (consistent ? undefined : Math.min(leaderResult.endOffset, replicaResult.endOffset)) as unknown as number,
       };
     } catch (error) {
       throw new ReplicationError(

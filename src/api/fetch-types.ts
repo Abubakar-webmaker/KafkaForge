@@ -183,7 +183,7 @@ export function encodeFetchRequest(request: FetchRequest): Buffer {
     }
   }
 
-  return writer.buffer();
+  return writer.getBuffer();
 }
 
 /**
@@ -230,14 +230,14 @@ export async function decodeFetchRequest(
 
       partitions.push({
         partitionId,
-        fetchOffset,
+        fetchOffset: Number(fetchOffset),
         maxBytes,
       });
     }
 
     topicData.push({
       topicId: `${topicName}-0`,
-      topicName,
+      topicName: topicName ?? '',
       partitions,
     });
   }
@@ -248,7 +248,7 @@ export async function decodeFetchRequest(
     replicaId,
     maxWaitTimeMs,
     minBytes,
-    isolationLevel: 'read_committed',
+    isolationLevel: 'read_uncommitted',
     topicData,
   };
 }
@@ -256,8 +256,8 @@ export async function decodeFetchRequest(
 /**
  * Encode Fetch response to buffer
  */
-export function encodeFetchResponse(response: FetchResponse): Buffer {
-  const { BinaryWriter } = require('../protocol/writer.js');
+export async function encodeFetchResponse(response: FetchResponse): Promise<Buffer> {
+  const { BinaryWriter } = await import('../protocol/writer.js');
   const writer = new BinaryWriter();
 
   // Write topics array
@@ -278,7 +278,7 @@ export function encodeFetchResponse(response: FetchResponse): Buffer {
       writer.writeInt16(partition.errorCode);
 
       // Write high watermark
-      writer.writeInt64(partition.highWatermark);
+      writer.writeInt64(BigInt(partition.highWatermark));
 
       // Encode records as bytes
       const { encodeBatch } = await import('./record-batch.js');
@@ -304,5 +304,5 @@ export function encodeFetchResponse(response: FetchResponse): Buffer {
     writer.writeInt32(response.throttleTimeMs);
   }
 
-  return writer.buffer();
+  return writer.getBuffer();
 }

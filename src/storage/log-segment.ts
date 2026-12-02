@@ -190,6 +190,8 @@ export class LogSegmentManager {
 
       for (let i = 0; i < records.length; i++) {
         const record = records[i];
+        if (!record) continue;
+        
         const buffer = this.serializeRecord(record);
 
         // Add to write buffer
@@ -289,8 +291,9 @@ export class LogSegmentManager {
     // Look for entry in offset index
     const entries = Array.from(this.offsetIndex.entries()).sort((a, b) => a[0] - b[0]);
     for (let i = entries.length - 1; i >= 0; i--) {
-      if (entries[i][0] <= relativeOffset) {
-        return entries[i][1].filePosition;
+      const entry = entries[i];
+      if (entry && entry[0] <= relativeOffset) {
+        return entry[1].filePosition;
       }
     }
     return 0; // Start from beginning if no index entry
@@ -359,10 +362,10 @@ export class LogSegmentManager {
   /**
    * Deserialize record from buffer
    */
-  private deserializeRecord(buffer: Buffer, offset: number): StorageRecord {
+  private deserializeRecord(buffer: Buffer, _offset: number): StorageRecord {
     let pos = 0;
 
-    const recordOffset = buffer.readUInt32BE(pos);
+    const _recordOffset = buffer.readUInt32BE(pos);
     pos += 4;
 
     const keyLen = buffer.readUInt32BE(pos);
@@ -397,7 +400,7 @@ export class LogSegmentManager {
     }
 
     return {
-      offset,
+      offset: _recordOffset,
       key,
       value,
       timestamp,
@@ -412,7 +415,7 @@ export class LogSegmentManager {
     // Write offset index
     const offsetIndexBuffer = Buffer.allocUnsafe(this.offsetIndex.size * 12);
     let pos = 0;
-    for (const [relativeOffset, entry] of this.offsetIndex) {
+    for (const [_relativeOffset, entry] of this.offsetIndex) {
       offsetIndexBuffer.writeUInt32BE(entry.relativeOffset, pos);
       offsetIndexBuffer.writeUInt32BE(entry.filePosition, pos + 4);
       pos += 12;
@@ -422,7 +425,7 @@ export class LogSegmentManager {
     // Write timestamp index
     const timestampIndexBuffer = Buffer.allocUnsafe(this.timestampIndex.size * 16);
     pos = 0;
-    for (const [relativeOffset, entry] of this.timestampIndex) {
+    for (const [_relativeOffset, entry] of this.timestampIndex) {
       timestampIndexBuffer.writeUInt32BE(entry.relativeOffset, pos);
       timestampIndexBuffer.writeBigUInt64BE(BigInt(entry.timestamp), pos + 4);
       timestampIndexBuffer.writeUInt32BE(entry.filePosition, pos + 12);

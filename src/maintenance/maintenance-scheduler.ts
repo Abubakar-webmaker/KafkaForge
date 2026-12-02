@@ -16,8 +16,8 @@ import { RetentionManager } from './retention-manager.js';
 interface MaintenanceJob {
   topicName: string;
   partitionId: number;
-  compactionManager?: LogCompactionManager;
-  retentionManager?: RetentionManager;
+  compactionManager?: LogCompactionManager | undefined;
+  retentionManager?: RetentionManager | undefined;
   lastCompactionTime: number;
   lastRetentionTime: number;
 }
@@ -26,7 +26,6 @@ interface MaintenanceJob {
  * MaintenanceScheduler - Manage compaction and retention
  */
 export class MaintenanceScheduler {
-  private _storageEngine: StorageEngine;
   private config: MaintenanceConfig;
   private jobs: Map<string, MaintenanceJob>;
   private compactionTimer: NodeJS.Timeout | null;
@@ -34,8 +33,7 @@ export class MaintenanceScheduler {
   private compactionRunning: number;
   private initialized: boolean;
 
-  constructor(storageEngine: StorageEngine, config: Partial<MaintenanceConfig> = {}) {
-    this._storageEngine = storageEngine;
+  constructor(_storageEngine: StorageEngine, config: Partial<MaintenanceConfig> = {}) {
     this.config = { ...DEFAULT_MAINTENANCE_CONFIG, ...config };
     this.jobs = new Map();
     this.compactionTimer = null;
@@ -67,8 +65,8 @@ export class MaintenanceScheduler {
     this.jobs.set(jobId, {
       topicName,
       partitionId,
-      compactionManager: compactionManager || undefined,
-      retentionManager: retentionManager || undefined,
+      compactionManager: compactionManager ?? undefined,
+      retentionManager: retentionManager ?? undefined,
       lastCompactionTime: 0,
       lastRetentionTime: 0,
     });

@@ -9,6 +9,7 @@
  */
 
 import type { Record } from './record.js';
+import type { RecordHeader } from './record.js';
 import { validateRecord } from './record.js';
 import { BinaryReader } from '../protocol/reader.js';
 import { BinaryWriter } from '../protocol/writer.js';
@@ -35,10 +36,10 @@ export interface RecordBatch {
   baseOffset: number;
   records: Record[];
   attributes: BatchAttributes;
-  producerId?: number;
-  producerEpoch?: number;
-  firstSequence?: number;
-  maxTimestamp?: number;
+  producerId?: number | undefined;
+  producerEpoch?: number | undefined;
+  firstSequence?: number | undefined;
+  maxTimestamp?: number | undefined;
 }
 
 /**
@@ -64,7 +65,7 @@ export function encodeBatch(batch: RecordBatch): Buffer {
   const writer = new BinaryWriter();
 
   // Write batch header
-  writer.writeInt64(batch.baseOffset);
+  writer.writeInt64(BigInt(batch.baseOffset));
 
   // Create inner batch writer for length calculation
   const innerWriter = new BinaryWriter();
@@ -76,7 +77,7 @@ export function encodeBatch(batch: RecordBatch): Buffer {
   innerWriter.writeInt8(2);
 
   // CRC placeholder (will update later)
-  const crcPos = innerWriter.offset();
+  const crcPos = innerWriter.getPosition();
   innerWriter.writeInt32(0);
 
   // Attributes
@@ -88,14 +89,14 @@ export function encodeBatch(batch: RecordBatch): Buffer {
 
   // First timestamp
   const firstTimestamp = batch.records.length > 0 ? batch.records[0]!.timestamp : Date.now();
-  innerWriter.writeInt64(firstTimestamp);
+  innerWriter.writeInt64(BigInt(firstTimestamp));
 
   // Max timestamp
   const maxTimestamp = batch.maxTimestamp ?? (batch.records.length > 0 ? Math.max(...batch.records.map(r => r.timestamp)) : firstTimestamp);
-  innerWriter.writeInt64(maxTimestamp);
+  innerWriter.writeInt64(BigInt(maxTimestamp));
 
   // Producer ID
-  innerWriter.writeInt64(batch.producerId ?? -1);
+  innerWriter.writeInt64(BigInt(batch.producerId ?? -1));
 
   // Producer epoch
   innerWriter.writeInt16(batch.producerEpoch ?? -1);
@@ -112,7 +113,7 @@ export function encodeBatch(batch: RecordBatch): Buffer {
     // Add offset delta
     innerWriter.writeInt32(i);
     // Add timestamp delta (relative to batch first timestamp)
-    innerWriter.writeInt64(record.timestamp - firstTimestamp);
+    innerWriter.writeInt64(BigInt(record.timestamp - firstTimestamp));
     // Add key length
     if (record.key === null) {
       innerWriter.writeInt32(-1);
@@ -141,7 +142,7 @@ export function encodeBatch(batch: RecordBatch): Buffer {
   }
 
   // Calculate CRC on inner batch content
-  const innerBatchBuffer = innerWriter.buffer();
+  const innerBatchBuffer = innerWriter.getBuffer();
   const crcBuffer = innerBatchBuffer.subarray(4); // Skip crc placeholder
   const crc32 = calculateCrc32(crcBuffer);
 
@@ -154,25 +155,24 @@ export function encodeBatch(batch: RecordBatch): Buffer {
   // Write inner batch
   writer.writeBytes(innerBatchBuffer);
 
-  return writer.buffer();
+  return writer.getBuffer();
 }
 
 /**
  * Decode record batch from buffer
  */
-export function decodeBatch(buffer: Buffer, offset: number = 0): {
+export function decodeBatch(buffer: Buffer): {
   batch: RecordBatch;
   bytesRead: number;
 } {
-  const reader = new BinaryReader(buffer, offset);
-  const startPos = reader.offset();
+  const reader = new BinaryReader(buffer);
+  const startPos = reader.getPosition();
 
   // Read base offset
-  const baseOffset = reader.readInt64();
+  const baseOffset = Number(reader.readInt64());
 
   // Read batch length
-  const batchLength = reader.readInt32();
-  const _batchEndPos = reader.offset() + batchLength;
+  reader.readInt32();
 
   // Read partition leader epoch
   reader.readInt32();
@@ -194,13 +194,13 @@ export function decodeBatch(buffer: Buffer, offset: number = 0): {
   reader.readInt32();
 
   // Read first timestamp
-  const firstTimestamp = reader.readInt64();
+  const firstTimestamp = Number(reader.readInt64());
 
   // Read max timestamp
-  const maxTimestamp = reader.readInt64();
+  const maxTimestamp = Number(reader.readInt64());
 
   // Read producer ID
-  const producerId = reader.readInt64();
+  const producerId = Number(reader.readInt64());
 
   // Read producer epoch
   const producerEpoch = reader.readInt16();
@@ -218,7 +218,7 @@ export function decodeBatch(buffer: Buffer, offset: number = 0): {
     reader.readInt32();
 
     // Read timestamp delta
-    const timeDelta = reader.readInt64();
+    const timeDelta = Number(reader.readInt64());
     const recordTimestamp = firstTimestamp + timeDelta;
 
     // Read key
@@ -231,7 +231,7 @@ export function decodeBatch(buffer: Buffer, offset: number = 0): {
 
     // Read headers
     const headersCount = reader.readInt32();
-    const headers = [];
+    const headers: RecordHeader[] = [];
     for (let j = 0; j < headersCount; j++) {
       const headerKey = reader.readString();
       const headerValueLength = reader.readInt32();
@@ -259,7 +259,7 @@ export function decodeBatch(buffer: Buffer, offset: number = 0): {
 
   return {
     batch,
-    bytesRead: reader.offset() - startPos,
+    bytesRead: reader.getPosition() - startPos,
   };
 }
 
@@ -270,7 +270,7 @@ function encodeAttributes(attrs: BatchAttributes): number {
   let value = 0;
 
   // Compression codec (bits 0-2)
-  const compressionMap: Record<string, number> = {
+  const compressionMap: { [key: string]: number } = {
     'none': 0,
     'gzip': 1,
     'snappy': 2,
@@ -295,7 +295,7 @@ function encodeAttributes(attrs: BatchAttributes): number {
  * Decode batch attributes from int16
  */
 function decodeAttributes(value: number): BatchAttributes {
-  const compressionMap: Record<number, string> = {
+  const compressionMap: { [key: number]: string } = {
     0: 'none',
     1: 'gzip',
     2: 'snappy',
@@ -365,7 +365,7 @@ export function calculateBatchSize(batch: RecordBatch): number {
     size += 4 + (record.value?.length ?? 0); // value
     size += 4; // headers count
     for (const header of record.headers) {
-      size += 4 + header.key.length + 4 + (header.value?.length ?? 0);
+      size += 4 + (header.key?.length ?? 0) + 4 + (header.value?.length ?? 0);
     }
   }
 

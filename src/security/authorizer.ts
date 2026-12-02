@@ -102,8 +102,10 @@ export class Authorizer {
 
     // Cache decision
     if (this.authCache.size >= this.cacheSize) {
-      const firstKey = this.authCache.keys().next().value;
-      this.authCache.delete(firstKey);
+      const firstKey = this.authCache.keys().next().value as string | undefined;
+      if (firstKey) {
+        this.authCache.delete(firstKey);
+      }
     }
     this.authCache.set(cacheKey, decision);
 

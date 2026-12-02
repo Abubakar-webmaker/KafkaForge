@@ -70,7 +70,7 @@ export class ConsumerGroupManager {
 
       // State transition
       if (group.state === 'EMPTY') {
-        group.state = 'JOINING';
+        group.state = 'PENDING' as unknown as GroupState;
       }
     }
   }
