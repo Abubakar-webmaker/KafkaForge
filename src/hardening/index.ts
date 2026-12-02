@@ -12,7 +12,7 @@
  * - Recovery safety controls
  */
 
-export * from './startup-validator';
-export * from './resource-cleanup';
-export * from './data-integrity';
-export * from './operational-readiness';
+export * from './startup-validator.js';
+export * from './resource-cleanup.js';
+export * from './data-integrity.js';
+export * from './operational-readiness.js';

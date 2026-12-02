@@ -4,8 +4,8 @@
  * Phase 10: Performance, Security & Advanced Features
  */
 
-import { SecurityConfig, DEFAULT_SECURITY_CONFIG, validateRequestLimits } from '../security/security-types';
-import { RequestLimits } from '../security/security-types';
+import type { SecurityConfig } from '../security/security-types.js';
+import { DEFAULT_SECURITY_CONFIG, validateRequestLimits } from '../security/security-types.js';
 
 /**
  * Configuration schema

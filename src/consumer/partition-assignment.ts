@@ -163,7 +163,7 @@ export class StickyAssignment {
     generation: number,
     members: ConsumerMember[],
     topics: Array<{ topicId: string; topicName: string; partitionCount: number }>,
-    previousAssignments?: Map<string, MemberAssignment>
+    _previousAssignments?: Map<string, MemberAssignment>
   ): AssignmentResult {
     // For simplicity, use round-robin but prefer previous assignments
     const assignments = RoundRobinAssignment.assign(generation, members, topics);
@@ -203,7 +203,7 @@ export class AssignmentStrategyFactory {
  */
 export function validateAssignment(
   assignment: MemberAssignment,
-  memberCount: number,
+  _memberCount: number,
   topicPartitionCounts: Map<string, number>
 ): boolean {
   if (!assignment) return false;

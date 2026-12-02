@@ -9,5 +9,5 @@
  * - In-memory ACL cache with TTL
  */
 
-export * from './security-types';
-export * from './authorizer';
+export * from './security-types.js';
+export * from './authorizer.js';

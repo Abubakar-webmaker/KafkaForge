@@ -4,7 +4,7 @@
  * Phase 9: Advanced Replication & Recovery
  */
 
-export {
+export type {
   ReplicaIdentity,
   ReplicationRequestType,
   ReplicationRequest,
@@ -18,15 +18,18 @@ export {
   ReplicaRecoveryState,
   ReplicationConsistencyCheck,
   ReplicaSyncStatus,
+} from './replication-protocol.js';
+
+export {
   REPLICATION_ERROR_CODES,
   ReplicationError,
   validateReplicationRequest,
   validateReplicationResponse,
   validateReplicaIdentity,
   validateISRState,
-} from './replication-protocol';
+} from './replication-protocol.js';
 
-export { ReplicaManager } from './replica-manager';
-export { NetworkReplicationClient, NetworkReplicationServer } from './network-replication';
-export { ReplicaRecoveryManager } from './replica-recovery';
-export { LeaderCoordinator, type LeadershipState } from './leader-coordinator';
+export { ReplicaManager } from './replica-manager.js';
+export { NetworkReplicationClient, NetworkReplicationServer } from './network-replication.js';
+export { ReplicaRecoveryManager } from './replica-recovery.js';
+export { LeaderCoordinator, type LeadershipState } from './leader-coordinator.js';

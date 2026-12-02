@@ -13,4 +13,4 @@
  * - Thread-safe quota management
  */
 
-export * from './resource-limiter';
+export * from './resource-limiter.js';

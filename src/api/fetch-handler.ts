@@ -61,13 +61,13 @@ export class FetchHandler {
    */
   private async handlePartitionFetch(
     topicId: string,
-    topicName: string,
+    _topicName: string,
     partitionId: number,
     fetchOffset: number,
     maxBytes: number,
     replicaId: number,
     isolationLevel: 'read_committed' | 'read_uncommitted',
-    maxWaitTimeMs: number
+    _maxWaitTimeMs: number
   ): Promise<FetchPartitionResponse> {
     // Validate fetch offset
     if (fetchOffset < 0) {

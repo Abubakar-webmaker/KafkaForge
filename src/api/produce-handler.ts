@@ -5,7 +5,6 @@
  */
 
 import { Broker } from '../broker/broker.js';
-import { ReplicationStateManager } from '../replication/replication-state.js';
 import type {
   ProduceRequest,
   ProduceResponse,
@@ -60,11 +59,11 @@ export class ProduceHandler {
    */
   private async handlePartitionProduce(
     topicId: string,
-    topicName: string,
+    _topicName: string,
     partitionId: number,
     recordBatches: any[],
     requiredAcks: ProducerAcks,
-    timeoutMs: number
+    _timeoutMs: number
   ): Promise<ProducePartitionResponse> {
     // Validate required acks
     if (![0, 1, -1].includes(requiredAcks)) {
@@ -120,14 +119,14 @@ export class ProduceHandler {
 
       // Write records (append to partition)
       let baseOffset = 0;
-      let maxOffset = 0;
+      let _maxOffset = 0;
 
       for (const batch of recordBatches) {
         for (const record of batch.records) {
           if (baseOffset === 0) {
             baseOffset = Date.now(); // Simplified offset assignment
           }
-          maxOffset = baseOffset + batch.records.indexOf(record);
+          _maxOffset = baseOffset + batch.records.indexOf(record);
         }
       }
 

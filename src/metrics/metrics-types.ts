@@ -275,7 +275,7 @@ export class BasicMetricsCollector implements MetricsCollector {
     });
   }
 
-  recordErrorMetric(errorType: string, context?: Record<string, any>): void {
+  recordErrorMetric(errorType: string, _context?: Record<string, any>): void {
     if (!this.errors.has(errorType)) {
       this.errors.set(errorType, {
         errorType,

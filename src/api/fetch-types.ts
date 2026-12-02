@@ -4,8 +4,6 @@
  * Kafka-compatible Fetch API v0
  */
 
-import type { RecordBatch } from './record-batch.js';
-
 /**
  * Fetch isolation level
  *

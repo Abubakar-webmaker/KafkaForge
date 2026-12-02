@@ -4,16 +4,18 @@
  * Phase 9: Advanced Replication & Recovery
  */
 
-import {
+import type {
   ReplicaIdentity,
   ReplicationRequest,
   ReplicationResponse,
+} from './replication-protocol.js';
+import {
   ReplicationError,
   validateReplicationRequest,
   validateReplicationResponse,
   REPLICATION_ERROR_CODES,
-} from './replication-protocol';
-import { StorageRecord } from '../storage';
+} from './replication-protocol.js';
+import type { StorageRecord } from '../storage/index.js';
 import net from 'net';
 
 /**

@@ -6,16 +6,15 @@
 
 import fs from 'fs';
 import path from 'path';
-import {
+import type {
   StorageRecord,
   SegmentMetadata,
   LogSegment,
   OffsetIndexEntry,
   TimestampIndexEntry,
-  StorageError,
   StorageConfig,
-  validateStorageRecord,
-} from './storage-types';
+} from './storage-types.js';
+import { StorageError, validateStorageRecord } from './storage-types.js';
 
 /**
  * LogSegment class - Single segment ka file I/O
@@ -42,8 +41,8 @@ export class LogSegmentManager {
    */
   static async create(
     baseOffset: number,
-    topicName: string,
-    partitionId: number,
+    _topicName: string,
+    _partitionId: number,
     baseDir: string,
     config: StorageConfig
   ): Promise<LogSegmentManager> {
@@ -261,7 +260,7 @@ export class LogSegmentManager {
     const data = await fs.promises.readFile(this.segment.dataFile);
     const records: StorageRecord[] = [];
     let bytesRead = 0;
-    let currentPosition = this.findPosition(relativeOffset, data);
+    let currentPosition = this.findPosition(relativeOffset);
 
     while (currentPosition < data.length && bytesRead < maxBytes) {
       if (currentPosition + 4 > data.length) break;
@@ -286,7 +285,7 @@ export class LogSegmentManager {
   /**
    * Find file position for offset using index
    */
-  private findPosition(relativeOffset: number, data: Buffer): number {
+  private findPosition(relativeOffset: number): number {
     // Look for entry in offset index
     const entries = Array.from(this.offsetIndex.entries()).sort((a, b) => a[0] - b[0]);
     for (let i = entries.length - 1; i >= 0; i--) {

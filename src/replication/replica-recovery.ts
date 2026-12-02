@@ -4,14 +4,16 @@
  * Phase 9: Advanced Replication & Recovery
  */
 
-import {
+import type {
   ReplicaRecoveryState,
+  ReplicationConsistencyCheck,
+  ReplicaIdentity,
+} from './replication-protocol.js';
+import {
   ReplicationError,
   REPLICATION_ERROR_CODES,
-  ReplicationConsistencyCheck,
-} from './replication-protocol';
-import { NetworkReplicationClient } from './network-replication';
-import { ReplicaIdentity } from './replication-protocol';
+} from './replication-protocol.js';
+import { NetworkReplicationClient } from './network-replication.js';
 
 /**
  * ReplicaRecoveryManager - Handle replica recovery
@@ -63,7 +65,7 @@ export class ReplicaRecoveryManager {
         await client.connect();
 
         // Fetch replica's current state
-        const { endOffset, highWatermark } = await client.fetchRecords(
+        const { endOffset, highWatermark: _highWatermark } = await client.fetchRecords(
           topicName,
           partitionId,
           0,

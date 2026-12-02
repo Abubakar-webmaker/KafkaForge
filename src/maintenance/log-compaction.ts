@@ -4,18 +4,15 @@
  * Phase 8: Log Compaction & Retention
  */
 
-import { SegmentManager } from '../storage/segment-manager';
-import { StorageRecord, LogSegment, StorageError } from '../storage';
-import {
+import type {
   CompactionProgress,
-  CompactionState,
   KeyStats,
   CompactionStats,
   Tombstone,
-  MaintenanceError,
-} from './compaction-types';
-import path from 'path';
-import fs from 'fs';
+} from './compaction-types.js';
+import { MaintenanceError } from './compaction-types.js';
+import type { StorageRecord } from '../storage/index.js';
+import { SegmentManager } from '../storage/segment-manager.js';
 
 /**
  * LogCompactionManager - Key-based compaction

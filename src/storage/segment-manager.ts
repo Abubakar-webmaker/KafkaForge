@@ -4,16 +4,15 @@
  * Phase 7: Log Segments & Storage Engine
  */
 
-import { LogSegmentManager } from './log-segment';
-import {
+import type {
   StorageRecord,
   PartitionLog,
   StorageConfig,
-  StorageError,
   WriteResult,
   ReadResult,
-} from './storage-types';
-import path from 'path';
+} from './storage-types.js';
+import { StorageError } from './storage-types.js';
+import { LogSegmentManager } from './log-segment.js';
 import fs from 'fs';
 
 /**

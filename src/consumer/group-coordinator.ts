@@ -29,16 +29,14 @@ export class GroupCoordinator {
   private groupManager: ConsumerGroupManager;
   private offsetManager: OffsetManager;
   private sessionTimeoutMs: number;
-  private heartbeatIntervalMs: number;
 
   constructor(
     sessionTimeoutMs: number = 30000,
-    heartbeatIntervalMs: number = 10000
+    _heartbeatIntervalMs: number = 10000
   ) {
     this.groupManager = new ConsumerGroupManager();
     this.offsetManager = new OffsetManager();
     this.sessionTimeoutMs = sessionTimeoutMs;
-    this.heartbeatIntervalMs = heartbeatIntervalMs;
   }
 
   /**

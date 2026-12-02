@@ -4,17 +4,18 @@
  * Phase 9: Advanced Replication & Recovery
  */
 
-import {
+import type {
   ReplicaIdentity,
   ReplicaProgress,
-  ReplicaState,
   LeaderEpoch,
   ISRState,
+} from './replication-protocol.js';
+import {
   ReplicationError,
   REPLICATION_ERROR_CODES,
   validateReplicaIdentity,
   validateISRState,
-} from './replication-protocol';
+} from './replication-protocol.js';
 
 /**
  * ReplicaManager - Track replicas and their progress
@@ -150,7 +151,7 @@ export class ReplicaManager {
   calculateISR(leaderId: number, maxLagMs: number = 30000): number[] {
     const isr: number[] = [leaderId]; // Leader is always in ISR
 
-    for (const [replicaId, replica] of this.replicas) {
+    for (const [replicaId, _replica] of this.replicas) {
       if (replicaId === leaderId) continue;
 
       if (this.isReplicaHealthy(replicaId, maxLagMs)) {

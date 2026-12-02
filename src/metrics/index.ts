@@ -11,4 +11,4 @@
  * - In-memory metrics collection with no external dependencies
  */
 
-export * from './metrics-types';
+export * from './metrics-types.js';

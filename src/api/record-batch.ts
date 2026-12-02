@@ -8,9 +8,10 @@
  * - Attributes (compression, timestamp type, etc.)
  */
 
+import type { Record } from './record.js';
+import { validateRecord } from './record.js';
 import { BinaryReader } from '../protocol/reader.js';
 import { BinaryWriter } from '../protocol/writer.js';
-import { Record, encodeRecord, decodeRecord, validateRecord } from './record.js';
 
 /**
  * Record batch attributes
@@ -171,7 +172,7 @@ export function decodeBatch(buffer: Buffer, offset: number = 0): {
 
   // Read batch length
   const batchLength = reader.readInt32();
-  const batchEndPos = reader.offset() + batchLength;
+  const _batchEndPos = reader.offset() + batchLength;
 
   // Read partition leader epoch
   reader.readInt32();

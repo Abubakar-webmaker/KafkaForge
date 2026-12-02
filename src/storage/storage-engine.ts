@@ -4,16 +4,15 @@
  * Phase 7: Log Segments & Storage Engine
  */
 
-import { SegmentManager } from './segment-manager';
-import {
+import type {
   StorageRecord,
   PartitionLog,
   StorageConfig,
-  StorageError,
   WriteResult,
   ReadResult,
-  DEFAULT_STORAGE_CONFIG,
-} from './storage-types';
+} from './storage-types.js';
+import { StorageError, DEFAULT_STORAGE_CONFIG } from './storage-types.js';
+import { SegmentManager } from './segment-manager.js';
 import path from 'path';
 import fs from 'fs';
 
@@ -285,8 +284,8 @@ export class StorageEngine {
     let segmentCount = 0;
     let totalBytes = 0;
 
-    for (const [topicName, partitions] of this.partitions) {
-      for (const [partitionId, segmentManager] of partitions) {
+    for (const [_topicName, partitions] of this.partitions) {
+      for (const [_partitionId, segmentManager] of partitions) {
         partitionCount++;
         const plog = segmentManager.getPartitionLog();
         segmentCount += plog.segments.length;

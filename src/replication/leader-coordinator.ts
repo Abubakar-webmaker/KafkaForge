@@ -4,15 +4,14 @@
  * Phase 9: Advanced Replication & Recovery
  */
 
-import {
+import type {
   ISRState,
-  ReplicaProgress,
+} from './replication-protocol.js';
+import {
   ReplicationError,
   REPLICATION_ERROR_CODES,
-  validateISRState,
-  LeaderEpoch,
-} from './replication-protocol';
-import { ReplicaManager } from './replica-manager';
+} from './replication-protocol.js';
+import { ReplicaManager } from './replica-manager.js';
 
 /**
  * Leadership state

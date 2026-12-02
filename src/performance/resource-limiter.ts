@@ -4,7 +4,8 @@
  * Phase 10: Performance, Security & Advanced Features
  */
 
-import { RequestLimits, DEFAULT_REQUEST_LIMITS } from '../security/security-types';
+import type { RequestLimits } from '../security/security-types.js';
+import { DEFAULT_REQUEST_LIMITS } from '../security/security-types.js';
 
 /**
  * Resource quota state

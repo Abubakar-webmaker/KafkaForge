@@ -4,10 +4,11 @@
  * Phase 8: Log Compaction & Retention
  */
 
-import { StorageEngine } from '../storage/storage-engine';
-import { LogCompactionManager } from './log-compaction';
-import { RetentionManager } from './retention-manager';
-import { MaintenanceConfig, RetentionPolicy, DEFAULT_MAINTENANCE_CONFIG } from './compaction-types';
+import type { MaintenanceConfig } from './compaction-types.js';
+import { DEFAULT_MAINTENANCE_CONFIG } from './compaction-types.js';
+import { StorageEngine } from '../storage/storage-engine.js';
+import { LogCompactionManager } from './log-compaction.js';
+import { RetentionManager } from './retention-manager.js';
 
 /**
  * Partition maintenance job
@@ -25,7 +26,7 @@ interface MaintenanceJob {
  * MaintenanceScheduler - Manage compaction and retention
  */
 export class MaintenanceScheduler {
-  private storageEngine: StorageEngine;
+  private _storageEngine: StorageEngine;
   private config: MaintenanceConfig;
   private jobs: Map<string, MaintenanceJob>;
   private compactionTimer: NodeJS.Timeout | null;
@@ -34,7 +35,7 @@ export class MaintenanceScheduler {
   private initialized: boolean;
 
   constructor(storageEngine: StorageEngine, config: Partial<MaintenanceConfig> = {}) {
-    this.storageEngine = storageEngine;
+    this._storageEngine = storageEngine;
     this.config = { ...DEFAULT_MAINTENANCE_CONFIG, ...config };
     this.jobs = new Map();
     this.compactionTimer = null;

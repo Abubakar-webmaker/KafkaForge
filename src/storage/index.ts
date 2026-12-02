@@ -4,24 +4,27 @@
  * Phase 7: Log Segments & Storage Engine
  */
 
-export {
+export type {
   StorageRecord,
   SegmentMetadata,
   LogSegment,
   PartitionLog,
   StorageConfig,
-  StorageError,
   WriteResult,
   ReadResult,
   OffsetIndexEntry,
   TimestampIndexEntry,
   SegmentState,
   IndexType,
+} from './storage-types.js';
+
+export {
+  StorageError,
   validateStorageRecord,
   validateSegmentMetadata,
   DEFAULT_STORAGE_CONFIG,
-} from './storage-types';
+} from './storage-types.js';
 
-export { LogSegmentManager } from './log-segment';
-export { SegmentManager } from './segment-manager';
-export { StorageEngine } from './storage-engine';
+export { LogSegmentManager } from './log-segment.js';
+export { SegmentManager } from './segment-manager.js';
+export { StorageEngine } from './storage-engine.js';

@@ -4,18 +4,19 @@
  * Phase 8: Log Compaction & Retention
  */
 
-import { StorageEngine } from '../storage/storage-engine';
-import { SegmentManager } from '../storage/segment-manager';
-import { LogCompactionManager } from './log-compaction';
-import { RetentionManager } from './retention-manager';
-import { MaintenanceScheduler } from './maintenance-scheduler';
-import { MaintenanceConfig, RetentionPolicy, DEFAULT_MAINTENANCE_CONFIG } from './compaction-types';
+import type { MaintenanceConfig, RetentionPolicy } from './compaction-types.js';
+import { DEFAULT_MAINTENANCE_CONFIG } from './compaction-types.js';
+import { StorageEngine } from '../storage/storage-engine.js';
+import { SegmentManager } from '../storage/segment-manager.js';
+import { LogCompactionManager } from './log-compaction.js';
+import { RetentionManager } from './retention-manager.js';
+import { MaintenanceScheduler } from './maintenance-scheduler.js';
 
 /**
  * MaintenanceEngine - Manage partition maintenance
  */
 export class MaintenanceEngine {
-  private storageEngine: StorageEngine;
+  private _storageEngine: StorageEngine;
   private config: MaintenanceConfig;
   private scheduler: MaintenanceScheduler;
   private compactionManagers: Map<string, LogCompactionManager>;
@@ -24,7 +25,7 @@ export class MaintenanceEngine {
   private initialized: boolean;
 
   constructor(storageEngine: StorageEngine, config: Partial<MaintenanceConfig> = {}) {
-    this.storageEngine = storageEngine;
+    this._storageEngine = storageEngine;
     this.config = { ...DEFAULT_MAINTENANCE_CONFIG, ...config };
     this.scheduler = new MaintenanceScheduler(storageEngine, this.config);
     this.compactionManagers = new Map();

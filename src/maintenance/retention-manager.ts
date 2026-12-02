@@ -4,8 +4,9 @@
  * Phase 8: Log Compaction & Retention
  */
 
-import { SegmentManager } from '../storage/segment-manager';
-import { RetentionPolicy, RetentionEvaluation, MaintenanceError, validateRetentionPolicy } from './compaction-types';
+import type { RetentionPolicy, RetentionEvaluation } from './compaction-types.js';
+import { MaintenanceError, validateRetentionPolicy } from './compaction-types.js';
+import { SegmentManager } from '../storage/segment-manager.js';
 
 /**
  * RetentionManager - Apply retention policies

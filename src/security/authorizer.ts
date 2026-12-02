@@ -4,16 +4,14 @@
  * Phase 10: Performance, Security & Advanced Features
  */
 
-import {
+import { SecurityError, validateAccessControlRule } from './security-types.js';
+import type {
   Principal,
   AccessControlRule,
   AuthorizationContext,
   AuthorizationDecision,
-  OperationType,
-  ResourceType,
-  SecurityError,
-  validateAccessControlRule,
-} from './security-types';
+} from './security-types.js';
+import { OperationType, ResourceType } from './security-types.js';
 
 /**
  * Authorizer - Enforce access controls
