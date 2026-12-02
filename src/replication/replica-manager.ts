@@ -1,233 +1,205 @@
 /**
- * Replica management
+ * Replica Manager - Manage replica state and progress
  *
- * Responsible for:
- * - Tracking replica state and progress
- * - Managing replica lifecycle (ASSIGNED → CATCHING_UP → IN_SYNC)
- * - Recording replica failures and recovery
- * - Validating replica assignments
+ * Phase 9: Advanced Replication & Recovery
  */
 
 import {
-  InvalidReplicaAssignmentError,
-  ReplicaNotFoundError,
-} from './replication-errors.js';
-import type {
-  Replica,
-  ReplicaRole,
-  ReplicaOperationalState,
+  ReplicaIdentity,
   ReplicaProgress,
-  ReplicationConfig,
-} from './types.js';
+  ReplicaState,
+  LeaderEpoch,
+  ISRState,
+  ReplicationError,
+  REPLICATION_ERROR_CODES,
+  validateReplicaIdentity,
+  validateISRState,
+} from './replication-protocol';
 
 /**
- * Replica Manager
- *
- * Manages the lifecycle and state of replicas in a partition.
+ * ReplicaManager - Track replicas and their progress
  */
 export class ReplicaManager {
-  private replicas: Map<number, Replica> = new Map();
-  private config: ReplicationConfig;
+  private replicas: Map<number, ReplicaIdentity>;
+  private progress: Map<number, ReplicaProgress>;
+  private leaderEpochs: LeaderEpoch[];
+  private currentEpoch: number;
+  private topicName: string;
+  private partitionId: number;
+  private isrState: ISRState | null;
 
-  constructor(config: ReplicationConfig) {
-    this.config = config;
+  constructor(topicName: string, partitionId: number) {
+    this.topicName = topicName;
+    this.partitionId = partitionId;
+    this.replicas = new Map();
+    this.progress = new Map();
+    this.leaderEpochs = [];
+    this.currentEpoch = 0;
+    this.isrState = null;
   }
 
   /**
-   * Initialize replicas from assignment
-   *
-   * Creates replica entries with ASSIGNED state.
-   * Leader replica starts with role LEADER, others as FOLLOWER.
-   *
-   * @param replicaIds - Array of replica IDs (broker IDs)
-   * @param leaderId - ID of designated leader
-   * @throws {InvalidReplicaAssignmentError}
+   * Register karo replica
    */
-  initializeReplicas(replicaIds: number[], leaderId: number): void {
-    if (!Array.isArray(replicaIds) || replicaIds.length === 0) {
-      throw new InvalidReplicaAssignmentError(replicaIds, 'Must have at least one replica');
+  registerReplica(replicaId: number, identity: ReplicaIdentity): void {
+    if (!validateReplicaIdentity(identity)) {
+      throw new ReplicationError('Invalid replica identity', REPLICATION_ERROR_CODES.INVALID_REPLICA, { identity });
     }
 
-    if (!replicaIds.includes(leaderId)) {
-      throw new InvalidReplicaAssignmentError(replicaIds, 'Leader must be in replica list');
-    }
+    this.replicas.set(replicaId, identity);
 
-    // Check for duplicates
-    const uniqueIds = new Set(replicaIds);
-    if (uniqueIds.size !== replicaIds.length) {
-      throw new InvalidReplicaAssignmentError(replicaIds, 'Duplicate replica IDs');
-    }
-
-    // Clear existing
-    this.replicas.clear();
-
-    // Initialize each replica
-    const startOffset = 0;
-    for (const replicaId of replicaIds) {
-      const role: ReplicaRole = replicaId === leaderId ? 'LEADER' : 'FOLLOWER';
-      const state: ReplicaOperationalState = role === 'LEADER' ? 'IN_SYNC' : 'ASSIGNED';
-
-      this.replicas.set(replicaId, {
+    // Initialize progress
+    if (!this.progress.has(replicaId)) {
+      this.progress.set(replicaId, {
         replicaId,
-        role,
-        state,
-        startOffset,
-        logEndOffset: startOffset,
-        lastSyncTime: role === 'LEADER' ? Date.now() : undefined,
-        failureCount: 0,
-        recoveryAttempts: 0,
-      } as Replica);
+        logEndOffset: 0,
+        lastFetchTime: 0,
+        lag: 0,
+        state: 'HEALTHY',
+        leaderEpoch: this.currentEpoch,
+      });
     }
   }
 
   /**
-   * Get replica by ID
-   *
-   * @throws {ReplicaNotFoundError}
+   * Update replica progress
    */
-  getReplica(replicaId: number): Replica {
-    const replica = this.replicas.get(replicaId);
-    if (!replica) {
-      throw new ReplicaNotFoundError(replicaId);
+  updateReplicaProgress(replicaId: number, logEndOffset: number, leaderOffset: number): void {
+    if (!this.replicas.has(replicaId)) {
+      throw new ReplicationError('Replica not found', REPLICATION_ERROR_CODES.NOT_REPLICA, { replicaId });
     }
-    return replica;
-  }
 
-  /**
-   * Get all replicas
-   */
-  getAllReplicas(): Replica[] {
-    return Array.from(this.replicas.values());
-  }
+    const prog = this.progress.get(replicaId);
+    if (prog) {
+      prog.logEndOffset = logEndOffset;
+      prog.lag = leaderOffset - logEndOffset;
+      prog.lastFetchTime = Date.now();
+      prog.leaderEpoch = this.currentEpoch;
 
-  /**
-   * Get replicas in specific state
-   */
-  getReplicasByState(state: ReplicaOperationalState): Replica[] {
-    return Array.from(this.replicas.values()).filter((r) => r.state === state);
-  }
-
-  /**
-   * Get replicas by role
-   */
-  getReplicasByRole(role: ReplicaRole): Replica[] {
-    return Array.from(this.replicas.values()).filter((r) => r.role === role);
-  }
-
-  /**
-   * Update replica state
-   *
-   * Validates state transitions:
-   * - ASSIGNED → CATCHING_UP (after first contact)
-   * - CATCHING_UP → IN_SYNC (when caught up)
-   * - IN_SYNC → CATCHING_UP (when lagging)
-   * - ANY → FAILED (on max failures)
-   * - FAILED → RECOVERING (recovery attempt)
-   * - RECOVERING → IN_SYNC (recovery successful)
-   */
-  updateReplicaState(replicaId: number, newState: ReplicaOperationalState): void {
-    const replica = this.getReplica(replicaId);
-    const oldState = replica.state;
-
-    // Validate transition
-    this.validateStateTransition(oldState, newState);
-
-    replica.state = newState;
-
-    // Update timestamps
-    if (newState === 'IN_SYNC') {
-      replica.lastSyncTime = Date.now();
-      replica.failureCount = 0; // Reset failures on successful sync
-    } else if (newState === 'CATCHING_UP') {
-      replica.lastFetchTime = Date.now();
-    } else if (newState === 'RECOVERING') {
-      replica.recoveryAttempts++;
+      // Update state based on lag
+      if (prog.lag === 0) {
+        prog.state = 'HEALTHY';
+      } else if (prog.lag < 100) {
+        prog.state = 'LAGGING';
+      } else {
+        prog.state = 'OUT_OF_SYNC';
+      }
     }
   }
 
   /**
-   * Validate replica state transition
+   * Check replica is healthy
    */
-  private validateStateTransition(oldState: ReplicaOperationalState, newState: ReplicaOperationalState): void {
-    const validTransitions: Record<ReplicaOperationalState, ReplicaOperationalState[]> = {
-      ASSIGNED: ['CATCHING_UP', 'IN_SYNC', 'FAILED'],
-      CATCHING_UP: ['IN_SYNC', 'CATCHING_UP', 'FAILED'],
-      IN_SYNC: ['CATCHING_UP', 'FAILED'],
-      FAILED: ['RECOVERING', 'ASSIGNED'],
-      RECOVERING: ['IN_SYNC', 'CATCHING_UP', 'FAILED'],
+  isReplicaHealthy(replicaId: number, maxLagMs: number = 30000): boolean {
+    if (!this.replicas.has(replicaId)) return false;
+
+    const prog = this.progress.get(replicaId);
+    if (!prog) return false;
+
+    const timeSinceLastFetch = Date.now() - prog.lastFetchTime;
+    return prog.state === 'HEALTHY' && timeSinceLastFetch < maxLagMs;
+  }
+
+  /**
+   * Get replica progress
+   */
+  getReplicaProgress(replicaId: number): ReplicaProgress | null {
+    return this.progress.get(replicaId) || null;
+  }
+
+  /**
+   * Get all replica progress
+   */
+  getAllProgress(): ReplicaProgress[] {
+    return Array.from(this.progress.values());
+  }
+
+  /**
+   * Advance karo leader epoch
+   */
+  advanceEpoch(leaderId: number, startOffset: number): void {
+    const newEpoch = this.currentEpoch + 1;
+
+    this.leaderEpochs.push({
+      epoch: newEpoch,
+      leaderId,
+      startOffset,
+      createdAt: Date.now(),
+    });
+
+    this.currentEpoch = newEpoch;
+  }
+
+  /**
+   * Get current epoch
+   */
+  getCurrentEpoch(): number {
+    return this.currentEpoch;
+  }
+
+  /**
+   * Get leader epoch history
+   */
+  getEpochHistory(): LeaderEpoch[] {
+    return [...this.leaderEpochs];
+  }
+
+  /**
+   * Calculate ISR karo
+   */
+  calculateISR(leaderId: number, maxLagMs: number = 30000): number[] {
+    const isr: number[] = [leaderId]; // Leader is always in ISR
+
+    for (const [replicaId, replica] of this.replicas) {
+      if (replicaId === leaderId) continue;
+
+      if (this.isReplicaHealthy(replicaId, maxLagMs)) {
+        isr.push(replicaId);
+      }
+    }
+
+    return isr;
+  }
+
+  /**
+   * Update ISR state
+   */
+  updateISRState(leaderId: number, maxLagMs: number = 30000): ISRState {
+    const isr = this.calculateISR(leaderId, maxLagMs);
+    const replicas = Array.from(this.replicas.keys());
+
+    this.isrState = {
+      topicName: this.topicName,
+      partitionId: this.partitionId,
+      leader: leaderId,
+      replicas,
+      isr,
+      leaderEpoch: this.currentEpoch,
+      lastUpdatedAt: Date.now(),
     };
 
-    const allowed = validTransitions[oldState] || [];
-    if (!allowed.includes(newState)) {
-      throw new Error(`Invalid state transition: ${oldState} → ${newState}`);
+    if (!validateISRState(this.isrState)) {
+      throw new ReplicationError('Invalid ISR state', REPLICATION_ERROR_CODES.INCONSISTENT_STATE, {
+        isrState: this.isrState,
+      });
     }
+
+    return this.isrState;
   }
 
   /**
-   * Update replica log end offset
+   * Get ISR state
    */
-  updateReplicaLogEndOffset(replicaId: number, offset: number): void {
-    const replica = this.getReplica(replicaId);
-    replica.logEndOffset = offset;
+  getISRState(): ISRState | null {
+    return this.isrState;
   }
 
   /**
-   * Record replica progress
+   * Check replica is in ISR
    */
-  recordReplicaProgress(progress: ReplicaProgress): void {
-    const replica = this.getReplica(progress.replicaId);
-    this.updateReplicaLogEndOffset(progress.replicaId, progress.offset);
-    replica.lastFetchTime = progress.timestamp;
-  }
-
-  /**
-   * Record replica failure
-   */
-  recordReplicaFailure(replicaId: number): void {
-    const replica = this.getReplica(replicaId);
-    replica.failureCount++;
-
-    if (replica.failureCount >= this.config.maxFailureAttempts) {
-      this.updateReplicaState(replicaId, 'FAILED');
-    }
-  }
-
-  /**
-   * Reset replica failures
-   */
-  resetReplicaFailures(replicaId: number): void {
-    const replica = this.getReplica(replicaId);
-    replica.failureCount = 0;
-  }
-
-  /**
-   * Check if replica is in sync (caught up with leader)
-   */
-  isReplicaInSync(replicaId: number, leaderLogEndOffset: number): boolean {
-    const replica = this.getReplica(replicaId);
-
-    // Leader always in sync
-    if (replica.role === 'LEADER') {
-      return true;
-    }
-
-    // Check offset lag
-    const lag = leaderLogEndOffset - replica.logEndOffset;
-    if (lag > 0) {
-      return false;
-    }
-
-    // Check time since last fetch
-    if (!replica.lastFetchTime) {
-      return false;
-    }
-
-    const timeSinceLastFetch = Date.now() - replica.lastFetchTime;
-    if (timeSinceLastFetch > this.config.replicaLagTimeMaxMs) {
-      return false;
-    }
-
-    return true;
+  isInISR(replicaId: number): boolean {
+    if (!this.isrState) return false;
+    return this.isrState.isr.includes(replicaId);
   }
 
   /**
@@ -238,39 +210,53 @@ export class ReplicaManager {
   }
 
   /**
-   * Check if replica exists
+   * Get all replicas
    */
-  replicaExists(replicaId: number): boolean {
-    return this.replicas.has(replicaId);
+  getAllReplicas(): ReplicaIdentity[] {
+    return Array.from(this.replicas.values());
   }
 
   /**
-   * Get failed replicas
+   * Get replica by ID
    */
-  getFailedReplicas(): Replica[] {
-    return this.getReplicasByState('FAILED');
+  getReplica(replicaId: number): ReplicaIdentity | null {
+    return this.replicas.get(replicaId) || null;
   }
 
   /**
-   * Get in-sync replicas
+   * Calculate average lag
    */
-  getInSyncReplicas(): Replica[] {
-    return this.getReplicasByState('IN_SYNC');
+  getAverageLag(): number {
+    const progresses = Array.from(this.progress.values());
+    if (progresses.length === 0) return 0;
+
+    const totalLag = progresses.reduce((sum, p) => sum + p.lag, 0);
+    return Math.round(totalLag / progresses.length);
   }
 
   /**
-   * Get replica metrics
+   * Calculate max lag
    */
-  getMetrics() {
-    const replicas = this.getAllReplicas();
-    return {
-      totalReplicas: replicas.length,
-      leaders: replicas.filter((r) => r.role === 'LEADER').length,
-      followers: replicas.filter((r) => r.role === 'FOLLOWER').length,
-      inSync: replicas.filter((r) => r.state === 'IN_SYNC').length,
-      catchingUp: replicas.filter((r) => r.state === 'CATCHING_UP').length,
-      failed: replicas.filter((r) => r.state === 'FAILED').length,
-      assigned: replicas.filter((r) => r.state === 'ASSIGNED').length,
-    };
+  getMaxLag(): number {
+    const progresses = Array.from(this.progress.values());
+    if (progresses.length === 0) return 0;
+
+    return Math.max(...progresses.map((p) => p.lag));
+  }
+
+  /**
+   * Detect stale replicas
+   */
+  getStaleReplicas(maxLagMs: number = 30000): number[] {
+    const stale: number[] = [];
+
+    for (const [replicaId, prog] of this.progress) {
+      const timeSinceLastFetch = Date.now() - prog.lastFetchTime;
+      if (timeSinceLastFetch > maxLagMs) {
+        stale.push(replicaId);
+      }
+    }
+
+    return stale;
   }
 }
