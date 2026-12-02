@@ -1,0 +1,52 @@
+{
+  "version": "Release Configuration - Phase 11",
+  "releaseRules": {
+    "minVersion": "0.1.0",
+    "maxPreReleaseCount": 10,
+    "requireCleanWorkingTree": true,
+    "requireTests": true,
+    "requireTypescript": true
+  },
+  "packageValidation": {
+    "requiredFields": [
+      "name",
+      "version",
+      "description",
+      "main",
+      "types",
+      "exports",
+      "engines",
+      "keywords",
+      "license"
+    ],
+    "forbiddenFields": ["devDependencies in export"],
+    "engineRequirements": {
+      "node": ">=20.0.0"
+    }
+  },
+  "buildValidation": {
+    "requireDistDirectory": true,
+    "requireIndexJs": true,
+    "requireIndexDts": true,
+    "requireNoSourceMaps": true,
+    "maxBuildSizeKB": 5000
+  },
+  "dependencies": {
+    "maxTransitiveDependencies": 0,
+    "forbiddenDependencies": [],
+    "auditLevel": "moderate"
+  },
+  "codeQuality": {
+    "requireTypescript": true,
+    "requireNoConsoleLog": true,
+    "requireNoUnsafeTypeAssertions": true,
+    "requireNoTODOComments": false,
+    "requireTestCoverage": false
+  },
+  "releaseProcess": {
+    "requireChangeLog": false,
+    "requireGitTag": true,
+    "requireGitBranch": "main",
+    "requireDryRun": true
+  }
+}
