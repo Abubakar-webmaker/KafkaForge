@@ -21,6 +21,9 @@ export * from './network/index.js';
 export * from './topic/index.js';
 export * from './partition/index.js';
 
+// Phase 4: Replication exports
+export * from './replication/index.js';
+
 // CLI entry point
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
