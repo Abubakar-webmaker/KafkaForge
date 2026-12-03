@@ -130,7 +130,7 @@ test('Record - Decode from offset', () => {
   const combined = Buffer.concat([encoded1, encoded2]);
 
   // Decode second record from offset
-  const { record: decoded, bytesRead } = decodeRecord(combined, encoded1.length);
+  const { record: decoded, bytesRead } = decodeRecord(combined.subarray(encoded1.length));
 
   assert.deepEqual(decoded.key, record2.key);
   assert.deepEqual(decoded.value, record2.value);

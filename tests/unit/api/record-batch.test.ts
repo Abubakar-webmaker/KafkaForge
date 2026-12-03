@@ -10,7 +10,8 @@ import {
   validateBatch,
   calculateBatchSize,
 } from '../../../src/api/record-batch.js';
-import type { RecordBatch, Record } from '../../../src/api/record-batch.js';
+import type { RecordBatch } from '../../../src/api/record-batch.js';
+import type { Record } from '../../../src/api/record.js';
 
 function createTestRecord(offset: number): Record {
   return {
@@ -136,7 +137,7 @@ test('Batch - Decode from offset', () => {
   const combined = Buffer.concat([encoded1, encoded2]);
 
   // Decode second batch from offset
-  const { batch: decoded, bytesRead } = decodeBatch(combined, encoded1.length);
+  const { batch: decoded, bytesRead } = decodeBatch(combined.subarray(encoded1.length));
 
   assert.equal(decoded.baseOffset, batch2.baseOffset);
   assert.equal(bytesRead, encoded2.length);

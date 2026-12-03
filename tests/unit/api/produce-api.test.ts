@@ -8,7 +8,8 @@ import {
   validateProduceRequest,
   ProduceErrorCode,
 } from '../../../src/api/produce-types.js';
-import type { ProduceRequest, Record } from '../../../src/api/produce-types.js';
+import type { ProduceRequest } from '../../../src/api/produce-types.js';
+import type { Record } from '../../../src/api/record.js';
 
 function createTestProduceRequest(): ProduceRequest {
   return {
