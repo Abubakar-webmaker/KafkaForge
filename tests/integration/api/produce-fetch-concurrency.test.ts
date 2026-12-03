@@ -126,7 +126,7 @@ test('Concurrency - Produce stream into single buffer', async () => {
   let count = 0;
 
   while (offset < combined.length) {
-    const { record, bytesRead } = decodeRecord(combined, offset);
+    const { record, bytesRead } = decodeRecord(combined.subarray(offset));
     assert.ok(record);
     offset += bytesRead;
     count++;
