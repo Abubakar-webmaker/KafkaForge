@@ -55,7 +55,7 @@ test('Integration - Produce multiple records', () => {
 
   while (offset < combined.length) {
     try {
-      const { record, bytesRead } = decodeRecord(combined, offset);
+      const { record, bytesRead } = decodeRecord(combined.subarray(offset));
       decoded.push(record);
       offset += bytesRead;
     } catch {
@@ -221,7 +221,7 @@ test('Integration - Sequential produce and fetch operations', () => {
   let count = 0;
 
   while (offset < combined.length && count < records.length) {
-    const { record, bytesRead } = decodeRecord(combined, offset);
+    const { record, bytesRead } = decodeRecord(combined.subarray(offset));
     assert.deepEqual(record.key, records[count]?.key);
     assert.deepEqual(record.value, records[count]?.value);
     offset += bytesRead;
