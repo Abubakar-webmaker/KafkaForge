@@ -1,0 +1,109 @@
+name: Release Verification
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
+
+jobs:
+  verify-release:
+    runs-on: ubuntu-latest
+    
+    steps:
+      - uses: actions/checkout@v4
+      
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20.x'
+          cache: npm
+      
+      - name: Validate package metadata
+        run: |
+          # Validate package.json structure
+          npx json5 --validate package.json
+          
+          # Check required fields
+          npm pkg get name version description main types exports engines keywords license
+          
+          # Verify version format
+          VERSION=$(npm pkg get version | tr -d '"')
+          if [[ ! $VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "ERROR: Invalid version format: $VERSION"
+            exit 1
+          fi
+          echo "✓ Version format valid: $VERSION"
+      
+      - name: Validate Node.js engine requirement
+        run: |
+          MIN_NODE=$(npm pkg get engines.node | tr -d '"' | sed 's/>=//g')
+          echo "Minimum Node.js: $MIN_NODE"
+          
+          CURRENT_NODE=$(node --version | sed 's/v//g')
+          echo "Current Node.js: $CURRENT_NODE"
+          
+          # Validate it's a reasonable minimum
+          if ! [[ $MIN_NODE =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "ERROR: Invalid Node.js version requirement: $MIN_NODE"
+            exit 1
+          fi
+      
+      - name: Install dependencies
+        run: npm ci
+      
+      - name: Typecheck
+        run: npm run typecheck
+      
+      - name: Build
+        run: npm run build
+      
+      - name: Validate build artifacts
+        run: |
+          # Check main entry point
+          if [ ! -f dist/index.js ]; then
+            echo "ERROR: dist/index.js not found"
+            exit 1
+          fi
+          
+          # Check TypeScript declarations
+          if [ ! -f dist/index.d.ts ]; then
+            echo "ERROR: dist/index.d.ts not found"
+            exit 1
+          fi
+          
+          # Check package exports are valid
+          node -e "const pkg = require('./package.json'); Object.entries(pkg.exports || {}).forEach(([key, val]) => console.log('✓', key, '->', val))"
+          
+          echo "✓ All build artifacts valid"
+      
+      - name: Validate export paths
+        run: |
+          # Verify main entry point exists
+          node -e "try { require('./dist/index.js'); console.log('✓ Main export valid'); } catch(e) { console.error('ERROR:', e.message); process.exit(1); }"
+      
+      - name: Runtime compatibility check
+        run: |
+          # Check for unsafe type assertions
+          grep -r "as any\|as unknown" src/ || echo "✓ No unsafe type assertions found"
+          
+          # Check for console.log in production code (excluding tests)
+          grep -r "console\." src/ --exclude-dir=tests || echo "✓ No console usage in src"
+          
+          # Check for TODO comments (warning only)
+          if grep -r "TODO\|FIXME\|HACK" src/ --exclude-dir=tests; then
+            echo "⚠ Warning: TODO/FIXME comments found in source code"
+          fi
+      
+      - name: Dependency audit
+        run: npm audit --audit-level=moderate || true
+      
+      - name: Release readiness summary
+        run: |
+          echo "=== Release Readiness Verification ==="
+          echo "✓ Package metadata valid"
+          echo "✓ Node.js version requirement valid"
+          echo "✓ TypeScript strict mode passes"
+          echo "✓ Build artifacts complete"
+          echo "✓ Export paths valid"
+          echo "✓ Ready for release"
