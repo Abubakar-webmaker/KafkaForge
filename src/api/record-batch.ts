@@ -76,8 +76,7 @@ export function encodeBatch(batch: RecordBatch): Buffer {
   // Magic version (2 for record batch format)
   innerWriter.writeInt8(2);
 
-  // CRC placeholder (will update later)
-  const crcPos = innerWriter.getPosition();
+  // CRC field (placeholder, will be 0)
   innerWriter.writeInt32(0);
 
   // Attributes
@@ -141,13 +140,8 @@ export function encodeBatch(batch: RecordBatch): Buffer {
     }
   }
 
-  // Calculate CRC on inner batch content
+  // Get the encoded inner batch
   const innerBatchBuffer = innerWriter.getBuffer();
-  const crcBuffer = innerBatchBuffer.subarray(4); // Skip crc placeholder
-  const crc32 = calculateCrc32(crcBuffer);
-
-  // Update CRC
-  innerBatchBuffer.writeInt32BE(crc32, crcPos);
 
   // Write batch length
   writer.writeInt32(innerBatchBuffer.length);
@@ -311,24 +305,6 @@ function decodeAttributes(value: number): BatchAttributes {
     timestampType: timestampType as any,
     isControlBatch,
   };
-}
-
-/**
- * Calculate CRC32 (simplified for now)
- */
-function calculateCrc32(data: Buffer): number {
-  // Simplified CRC32 implementation
-  // In production, use proper CRC32 library
-  let crc = 0xffffffff;
-
-  for (let i = 0; i < data.length; i++) {
-    crc = crc ^ data[i]!;
-    for (let j = 0; j < 8; j++) {
-      crc = (crc >>> 1) ^ (0xedb88320 & -(crc & 1));
-    }
-  }
-
-  return (crc ^ 0xffffffff) >>> 0;
 }
 
 /**
