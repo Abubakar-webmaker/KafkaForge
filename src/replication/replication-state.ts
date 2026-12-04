@@ -46,6 +46,9 @@ export class ReplicationStateManager {
   private failoverCount: number = 0;
   private createdAt: number = Date.now();
 
+  // Track mutable replica state for tests and mutations
+  private replicaStates: Map<number, Replica> = new Map();
+
   /**
    * Event callbacks
    */
@@ -83,6 +86,19 @@ export class ReplicationStateManager {
     const leaderId = replicaIds[0];
     if (leaderId === undefined) {
       throw new ReplicationStateError(this.topicId, this.partitionId, 'Invalid replica ID');
+    }
+
+    // Initialize mutable replica states
+    for (const replicaId of replicaIds) {
+      this.replicaStates.set(replicaId, {
+        replicaId,
+        role: replicaId === leaderId ? 'LEADER' : 'FOLLOWER',
+        state: 'IN_SYNC',
+        startOffset: 0,
+        logEndOffset: 0,
+        failureCount: 0,
+        recoveryAttempts: 0,
+      });
     }
 
     // Initialize replicas (first replica becomes leader initially)
@@ -127,32 +143,14 @@ export class ReplicationStateManager {
    * Get replica by ID
    */
   getReplica(replicaId: number): Replica | null {
-    const identity = this.replicaManager.getReplica(replicaId);
-    if (!identity) return null;
-    return {
-      replicaId: identity.brokerId,
-      role: 'FOLLOWER',
-      state: 'IN_SYNC',
-      startOffset: 0,
-      logEndOffset: 0,
-      failureCount: 0,
-      recoveryAttempts: 0,
-    };
+    return this.replicaStates.get(replicaId) ?? null;
   }
 
   /**
    * Get all replicas
    */
   getAllReplicas(): Replica[] {
-    return this.replicaManager.getAllReplicas().map((identity) => ({
-      replicaId: identity.brokerId,
-      role: 'FOLLOWER',
-      state: 'IN_SYNC',
-      startOffset: 0,
-      logEndOffset: 0,
-      failureCount: 0,
-      recoveryAttempts: 0,
-    }));
+    return Array.from(this.replicaStates.values());
   }
 
   /**
@@ -200,35 +198,46 @@ export class ReplicationStateManager {
    * Checks replica sync status and updates ISR accordingly.
    */
   updateISRMembership(): ISRChange | null {
-    const isr = this.replicaManager.getISRState();
-    if (!isr) return null;
+    // Collect current ISR based on replica states
+    const currentISR: number[] = [];
+    for (const [replicaId, replica] of this.replicaStates) {
+      if (replica.state === 'IN_SYNC') {
+        currentISR.push(replicaId);
+      }
+    }
 
     const previousISR = this.isrManager.getISRArray();
-    const currentISR = new Set(isr.isr);
+    const currentISRSet = new Set(currentISR);
     const previousISRSet = new Set(previousISR);
 
-    const addedReplicas = new Set(currentISR);
+    const addedReplicas = new Set(currentISRSet);
     for (const r of previousISRSet) {
       addedReplicas.delete(r);
     }
 
     const removedReplicas = new Set(previousISRSet);
-    for (const r of currentISR) {
+    for (const r of currentISRSet) {
       removedReplicas.delete(r);
     }
 
-    const change: ISRChange = {
-      timestamp: Date.now(),
-      epoch: isr.leaderEpoch,
-      addedReplicas,
-      removedReplicas,
-      currentISR,
-    };
+    // Only notify if there's a change
+    if (addedReplicas.size > 0 || removedReplicas.size > 0) {
+      const leader = this.leaderElection.getCurrentLeader();
+      const change: ISRChange = {
+        timestamp: Date.now(),
+        epoch: leader?.epoch ?? 0,
+        addedReplicas,
+        removedReplicas,
+        currentISR: currentISRSet,
+      };
 
-    this.onISRChange.forEach((cb) => cb(change));
-    this.advanceHighWatermark();
+      this.onISRChange.forEach((cb) => cb(change));
+      this.advanceHighWatermark();
 
-    return change;
+      return change;
+    }
+
+    return null;
   }
 
   /**
@@ -237,15 +246,21 @@ export class ReplicationStateManager {
    * @returns true if replica was marked FAILED
    */
   recordReplicaFailure(replicaId: number): boolean {
-    const replica = this.replicaManager.getReplica(replicaId);
+    const replica = this.replicaStates.get(replicaId);
     if (!replica) return false;
+
+    // Increment failure count
+    replica.failureCount++;
 
     // Check if leader failed
     const leader = this.leaderElection.getCurrentLeader();
-    if (leader && replica.brokerId === leader.leaderId) {
+    if (leader && replicaId === leader.leaderId) {
       this.reelect('FAILURE');
       return true;
     }
+
+    // Notify failure callbacks
+    this.onReplicaFailure.forEach((cb) => cb(replicaId));
 
     return false;
   }
@@ -254,21 +269,17 @@ export class ReplicationStateManager {
    * Trigger leader reelection
    */
   reelect(reason: 'FAILURE' | 'RECOVERY' | 'REELECTION'): void {
-    const replicaIdentities = this.replicaManager.getAllReplicas();
-    const replicas = replicaIdentities.map((identity) => ({
-      replicaId: identity.brokerId,
-      role: 'FOLLOWER' as const,
-      state: 'IN_SYNC' as const,
-      startOffset: 0,
-      logEndOffset: 0,
-      failureCount: 0,
-      recoveryAttempts: 0,
-    }));
+    const replicas = Array.from(this.replicaStates.values());
     const leaderEpoch = this.leaderElection.elect(replicas, reason);
 
     this.failoverCount++;
 
     this.replicaManager.advanceEpoch(leaderEpoch.leaderId, 0);
+
+    // Update replica roles
+    for (const [replicaId, replica] of this.replicaStates) {
+      replica.role = replicaId === leaderEpoch.leaderId ? 'LEADER' : 'FOLLOWER';
+    }
 
     // Record event
     const event: LeaderElectionEvent = {
@@ -287,25 +298,21 @@ export class ReplicationStateManager {
    */
   getSnapshot(): ReplicationStateSnapshot {
     const leader = this.leaderElection.getCurrentLeader();
-    const isrState = this.replicaManager.getISRState();
+
+    // Collect failed replicas (those with high failure counts or FAILED state)
+    const failedReplicas = new Set<number>();
+    for (const [replicaId, replica] of this.replicaStates) {
+      if (replica.state === 'FAILED' || replica.failureCount > 0) {
+        failedReplicas.add(replicaId);
+      }
+    }
 
     return {
       partitionId: this.partitionId,
       topicId: this.topicId,
       topicName: this.topicName,
-      replicas: new Map(
-        this.replicaManager.getAllReplicas().map((r) => [r.brokerId, {
-          replicaId: r.brokerId,
-          role: 'FOLLOWER',
-          state: 'IN_SYNC',
-          startOffset: 0,
-          logEndOffset: 0,
-          failureCount: 0,
-          recoveryAttempts: 0,
-          leaderEpoch: 0,
-        }])
-      ),
-      replicaCount: this.replicaManager.getReplicaCount(),
+      replicas: new Map(this.replicaStates),
+      replicaCount: this.replicaStates.size,
       leader: leader || {
         epoch: -1,
         leaderId: -1,
@@ -313,17 +320,13 @@ export class ReplicationStateManager {
         term: -1,
       },
       previousLeader: this.leaderElection.getPreviousLeader(),
-      isr: isrState ? {
-        replicas: new Set(isrState.isr),
-        epoch: isrState.leaderEpoch,
-        changedAt: isrState.lastUpdatedAt,
-      } : {
-        replicas: new Set(),
-        epoch: -1,
-        changedAt: 0,
+      isr: {
+        replicas: new Set(this.getISR()),
+        epoch: leader?.epoch ?? -1,
+        changedAt: Date.now(),
       },
       highWatermark: this.hwManager.getState(),
-      failedReplicas: new Set(this.replicaManager.getStaleReplicas()),
+      failedReplicas,
       recoverySchedule: new Map(),
       electionCount: this.leaderElection.getElectionCount(),
       isrChangeCount: this.isrManager.getChangeCount(),
